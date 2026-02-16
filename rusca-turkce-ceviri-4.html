@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Rusça → Türkçe Sesli Çeviri</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            padding: 18px 35px;
+            font-size: 1.1em;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            min-height: 55px;
+        }
+
+        #startBtn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        #startBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        #stopBtn {
+            background: #e74c3c;
+            color: white;
+            display: none;
+        }
+
+        #stopBtn:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+        }
+
+        #clearBtn {
+            background: #95a5a6;
+            color: white;
+        }
+
+        #clearBtn:hover {
+            background: #7f8c8d;
+        }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        .status.waiting {
+            background: #ecf0f1;
+            color: #7f8c8d;
+        }
+
+        .status.listening {
+            background: #d4edda;
+            color: #155724;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .translation-box {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            min-height: 150px;
+        }
+
+        .translation-box h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .translation-box .content {
+            font-size: 1.2em;
+            line-height: 1.6;
+            color: #212529;
+            white-space: pre-wrap;
+        }
+
+        .russian-box {
+            border-left: 4px solid #667eea;
+        }
+
+        .turkish-box {
+            border-left: 4px solid #e74c3c;
+        }
+
+        .flag {
+            font-size: 1.5em;
+        }
+
+        .history {
+            margin-top: 30px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border: 1px solid #dee2e6;
+        }
+
+        .history-item .lang-label {
+            font-size: 0.85em;
+            color: #6c757d;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .history-item .text {
+            color: #495057;
+            line-height: 1.5;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+            white-space: pre-line;
+            line-height: 1.6;
+        }
+
+        .mic-icon {
+            display: inline-block;
+            animation: pulse 1.5s infinite;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+            
+            h1 {
+                font-size: 1.5em;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Rusça → Türkçe Çeviri</h1>
+        <p class="subtitle">Mikrofona Rusça konuşun, anında Türkçe çeviri alın</p>
+
+        <div class="error" id="error"></div>
+
+        <div class="controls">
+            <button id="startBtn" onclick="startListening()">
+                <span>🎤</span> Dinlemeye Başla
+            </button>
+            <button id="stopBtn" onclick="stopListening()">
+                <span>⏹️</span> Durdur
+            </button>
+            <button id="clearBtn" onclick="clearAll()">
+                <span>🗑️</span> Temizle
+            </button>
+        </div>
+
+        <div class="status waiting" id="status">
+            📱 Mobil cihazda HTTPS gerekli! Chrome tarayıcı kullanın.
+        </div>
+
+        <div class="translation-box russian-box">
+            <h3><span class="flag">🇷🇺</span> Rusça (Algılanan)</h3>
+            <div class="content" id="russianText">...</div>
+        </div>
+
+        <div class="translation-box turkish-box">
+            <h3><span class="flag">🇹🇷</span> Türkçe (Çeviri)</h3>
+            <div class="content" id="turkishText">...</div>
+        </div>
+
+        <div class="history" id="history"></div>
+    </div>
+
+    <script>
+        let recognition;
+        let isListening = false;
+        let translations = [];
+
+        // Fonksiyonları önce tanımla
+        function startListening() {
+            document.getElementById('error').style.display = 'none';
+            if (!recognition) {
+                document.getElementById('error').style.display = 'block';
+                document.getElementById('error').textContent = 'Konuşma tanıma henüz hazır değil. Lütfen sayfayı yenileyin.';
+                return;
+            }
+            try {
+                recognition.start();
+            } catch(e) {
+                console.error('Başlatma hatası:', e);
+                if (e.name === 'InvalidStateError') {
+                    // Zaten çalışıyor, yeniden başlat
+                    recognition.stop();
+                    setTimeout(() => recognition.start(), 100);
+                }
+            }
+        }
+
+        function stopListening() {
+            isListening = false;
+            if (recognition) {
+                recognition.stop();
+            }
+        }
+
+        function clearAll() {
+            document.getElementById('russianText').textContent = '...';
+            document.getElementById('turkishText').textContent = '...';
+            document.getElementById('history').innerHTML = '';
+            translations = [];
+        }
+
+        async function translateText(text) {
+            try {
+                // Google Translate API kullanarak çeviri yap
+                const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ru&tl=tr&dt=t&q=${encodeURIComponent(text)}`;
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                // Çeviri sonucunu al
+                let translation = '';
+                if (data && data[0]) {
+                    for (let i = 0; i < data[0].length; i++) {
+                        if (data[0][i][0]) {
+                            translation += data[0][i][0];
+                        }
+                    }
+                }
+
+                // Türkçe çeviriyi göster
+                document.getElementById('turkishText').textContent = translation;
+
+                // Geçmişe ekle
+                addToHistory(text, translation);
+
+            } catch (error) {
+                console.error('Çeviri hatası:', error);
+                document.getElementById('turkishText').textContent = 'Çeviri yapılamadı. Lütfen tekrar deneyin.';
+            }
+        }
+
+        function addToHistory(russian, turkish) {
+            // Geçmişe ekle
+            translations.unshift({ russian, turkish, time: new Date() });
+            
+            // En fazla 10 çeviriyi sakla
+            if (translations.length > 10) {
+                translations.pop();
+            }
+
+            // Geçmişi güncelle
+            updateHistory();
+        }
+
+        function updateHistory() {
+            const historyDiv = document.getElementById('history');
+            historyDiv.innerHTML = '';
+
+            translations.forEach((item, index) => {
+                const historyItem = document.createElement('div');
+                historyItem.className = 'history-item';
+                historyItem.innerHTML = `
+                    <div class="lang-label">🇷🇺 Rusça:</div>
+                    <div class="text">${item.russian}</div>
+                    <div class="lang-label" style="margin-top: 10px;">🇹🇷 Türkçe:</div>
+                    <div class="text">${item.turkish}</div>
+                `;
+                historyDiv.appendChild(historyItem);
+            });
+        }
+
+        // Tarayıcı konuşma tanıma desteğini kontrol et
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            document.getElementById('error').style.display = 'block';
+            document.getElementById('error').textContent = 'Üzgünüz, tarayıcınız konuşma tanımayı desteklemiyor. Lütfen Chrome, Edge veya Safari kullanın.';
+            document.getElementById('startBtn').disabled = true;
+        } else {
+            // Konuşma tanıma nesnesini oluştur
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.lang = 'ru-RU'; // Rusça dil kodu
+            recognition.continuous = true; // Sürekli dinleme
+            recognition.interimResults = true; // Geçici sonuçları göster
+
+            recognition.onstart = function() {
+                isListening = true;
+                document.getElementById('status').className = 'status listening';
+                document.getElementById('status').innerHTML = '<span class="mic-icon">🎤</span> Dinleniyor... (Rusça konuşun)';
+                document.getElementById('startBtn').style.display = 'none';
+                document.getElementById('stopBtn').style.display = 'flex';
+            };
+
+            recognition.onresult = function(event) {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript + ' ';
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+
+                // Rusça metni göster
+                const currentText = finalTranscript || interimTranscript;
+                document.getElementById('russianText').textContent = currentText;
+
+                // Eğer final bir sonuç varsa, çevir
+                if (finalTranscript) {
+                    translateText(finalTranscript.trim());
+                }
+            };
+
+            recognition.onerror = function(event) {
+                console.error('Tanıma hatası:', event.error);
+                let errorMessage = '';
+                switch(event.error) {
+                    case 'no-speech':
+                        errorMessage = '⚠️ Ses algılanamadı. Lütfen daha yüksek sesle konuşun.';
+                        document.getElementById('error').style.display = 'block';
+                        document.getElementById('error').textContent = errorMessage;
+                        break;
+                    case 'audio-capture':
+                        errorMessage = '❌ Mikrofon erişimi sağlanamadı. Mikrofon bağlı mı kontrol edin.';
+                        document.getElementById('error').style.display = 'block';
+                        document.getElementById('error').textContent = errorMessage;
+                        stopListening();
+                        break;
+                    case 'not-allowed':
+                        errorMessage = '🔒 Mikrofon izni verilmedi!\n\nNasıl düzeltilir:\n1. Tarayıcınızın adres çubuğunun solundaki kilit ikonuna tıklayın\n2. Mikrofon iznini "İzin Ver" olarak değiştirin\n3. Sayfayı yenileyin (F5)';
+                        document.getElementById('error').style.display = 'block';
+                        document.getElementById('error').textContent = errorMessage;
+                        stopListening();
+                        break;
+                    case 'aborted':
+                        // Sessizce geç, kullanıcı durdurmuş olabilir
+                        break;
+                    default:
+                        errorMessage = '⚠️ Bir hata oluştu: ' + event.error;
+                        document.getElementById('error').style.display = 'block';
+                        document.getElementById('error').textContent = errorMessage;
+                }
+            };
+
+            recognition.onend = function() {
+                if (isListening) {
+                    // Eğer hala dinleme modundaysak, yeniden başlat
+                    recognition.start();
+                } else {
+                    document.getElementById('status').className = 'status waiting';
+                    document.getElementById('status').textContent = 'Durduruldu';
+                    document.getElementById('startBtn').style.display = 'flex';
+                    document.getElementById('stopBtn').style.display = 'none';
+                }
+            };
+        }
+
+        // Sayfa yüklendiğinde hazırla
+        window.addEventListener('load', function() {
+            // Mobil cihaz kontrolü
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            const isHTTPS = window.location.protocol === 'https:' || window.location.hostname === 'localhost';
+            
+            if (isMobile && !isHTTPS) {
+                document.getElementById('status').className = 'status waiting';
+                document.getElementById('status').innerHTML = '⚠️ Android\'de mikrofon için HTTPS gerekli!<br><br>Çözüm:<br>1. Bu dosyayı bir hosting sitesine yükleyin (GitHub Pages, Netlify vb.)<br>2. Veya bilgisayarınızda açın';
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('error').style.display = 'block';
+                document.getElementById('error').innerHTML = '<strong>📱 MOBİL KULLANIM İÇİN:</strong><br><br>Android tarayıcılar güvenlik nedeniyle mikrofon erişimi için HTTPS protokolü gerektirir.<br><br><strong>Hızlı Çözüm:</strong><br>Bu HTML dosyasını bir ücretsiz hosting sitesine yükleyin:<br>• GitHub Pages (github.io)<br>• Netlify<br>• Vercel<br><br>Ya da bilgisayarınızda Chrome ile açın.';
+            } else if (isMobile) {
+                document.getElementById('status').className = 'status waiting';
+                document.getElementById('status').textContent = '✅ Hazır! Butona basın ve mikrofon iznini verin';
+            } else {
+                document.getElementById('status').className = 'status waiting';
+                document.getElementById('status').textContent = 'Başlamak için "Dinlemeye Başla" butonuna tıklayın';
+            }
+            
+            console.log('Mobil:', isMobile, 'HTTPS:', isHTTPS);
+        });
+    </script>
+</body>
+</html>
